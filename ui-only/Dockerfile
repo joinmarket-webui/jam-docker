@@ -39,13 +39,23 @@ ARG JAM_REPO_REF
 
 WORKDIR /usr/src/jam
 
-# checkout and build project
+# Clone Jam repository and verify GPG signature
 RUN git clone "${JAM_REPO}" . --depth=1 --branch "${JAM_REPO_REF}" \
-    && (if [ "${SKIP_RELEASE_VERIFICATION}" != "true" ]; then \
-        find /pubkeys -iname '*.asc' -exec gpg --import "{}" \; \
-        && git verify-tag "${JAM_REPO_REF}"; \
-    fi) \
-    && npm clean-install --no-fund --no-audit \
+    && if [ "${SKIP_RELEASE_VERIFICATION}" != "true" ]; then \
+        echo "Importing GPG keys for Jam release verification..." \
+        && find /pubkeys -type f -iname '*.asc' -exec gpg --import "{}" + \
+        && if [ "$(git cat-file -t "refs/tags/${JAM_REPO_REF}" 2>/dev/null)" = "tag" ]; then \
+            echo "Verifying GPG signature for tag: '${JAM_REPO_REF}'" \
+            && git verify-tag "${JAM_REPO_REF}"; \
+        else \
+            echo "Ref '${JAM_REPO_REF}' is not an annotated tag; Trying to verify commit..." \
+            && git verify-commit "$(git rev-parse --verify HEAD)"; \
+        fi; \
+    else \
+        echo "Skipping GPG release verification (SKIP_RELEASE_VERIFICATION=true)"; \
+    fi
+
+RUN npm clean-install --no-fund --no-audit \
     && npm run build
 # --- UI builder - end
 
