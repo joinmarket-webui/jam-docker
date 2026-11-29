@@ -38,7 +38,23 @@ env:
   REGISTRY: ghcr.io
 
 jobs:
+  # images are only published if they pass the tests (on amd64 and arm64).
+  # Known limitations:
+  # - the published images are rebuilt from the same refs, i.e. they are not
+  #   byte-identical to the tested ones (a branch ref may even have moved).
+  # - both images are always tested, regardless of `images_matrix`
+  #   (the smoke test requires both).
+  test:
+    uses: ./.github/workflows/test-images.yml
+    permissions:
+      contents: read
+    with:
+      ui_repo_ref: ${{ inputs.ui_repo_ref }}
+      ng_server_repo_ref: ${{ inputs.ng_server_repo_ref }}
+      skip_release_verification: ${{ inputs.skip_release_verification }}
+
   build-and-push-image:
+    needs: test
     runs-on: ubuntu-latest
     permissions:
       contents: read
