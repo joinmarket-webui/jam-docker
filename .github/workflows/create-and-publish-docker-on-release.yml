@@ -2,7 +2,7 @@ name: 'release: build & publish Docker images'
 
 on:
   release:
-    types: [ created ]
+    types: [ published ]
 
 jobs:
   readenv:
@@ -10,7 +10,7 @@ jobs:
     permissions:
       contents: read
     outputs:
-      version: ${{ env.GITHUB_REF_NAME }}
+      version: ${{ github.ref_name }}
       description: ${{ steps.dotenv.outputs.description }}
       ui_repo_ref: ${{ steps.dotenv.outputs.jam_repo_ref }}
       ng_server_repo_ref: ${{ steps.dotenv.outputs.jm_ng_repo_ref }}

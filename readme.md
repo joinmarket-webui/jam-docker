@@ -102,7 +102,7 @@ The following environment variables control the configuration:
 ### Run
 ```sh
 docker run --rm -it \
-  --env BITCOIN__RPC_URL="https://CHANGEME:8332" \
+  --env BITCOIN__RPC_URL="http://CHANGEME:8332" \
   --env BITCOIN__RPC_USER="CHANGEME" \
   --env BITCOIN__RPC_PASSWORD="CHANGEME" \
   --publish "127.0.0.1:8080:80" \
@@ -135,7 +135,7 @@ and [`settings.py`](https://github.com/joinmarket-ng/joinmarket-ng/blob/main/jmc
 Example for running with customized config variables:
 ```sh
 docker run --rm -it \
-  --env BITCOIN__RPC_URL="https://CHANGEME:8332" \
+  --env BITCOIN__RPC_URL="http://CHANGEME:8332" \
   --env BITCOIN__RPC_USER="CHANGEME" \
   --env BITCOIN__RPC_PASSWORD="CHANGEME" \
   --env LOGGING__LEVEL="INFO" \
