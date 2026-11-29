@@ -186,6 +186,26 @@ docker run --rm -i hadolint/hadolint:latest-alpine hadolint "$@" - < "./standalo
 ```
 
 
+## Testing
+The images are tested in CI on `amd64` and `arm64` (see `.github/workflows/test-images.yml`).
+Images are only published if these tests pass.
+
+- `test/container/`: fast, offline checks of a built image (labels, bundled contents, entrypoint/nginx configuration variants)
+- `test/smoke/`: end-to-end test against a regtest environment (UI, API proxy, websocket, orderbook watcher, basic auth, wallet create/unlock)
+
+Run them locally (requires [just](https://github.com/casey/just), `curl` and `jq`):
+```sh
+# build both images from the refs in `.env` and run all tests
+just test-images
+
+# or run the tests against existing images
+just test-container <standalone-ng image> <ui-only image>
+just test-smoke <standalone-ng image> <ui-only image>
+```
+
+Set `KEEP_RUNNING=true` to keep the smoke test environment running after the test (e.g. for debugging).
+
+
 ## Resources
 - Jam (GitHub): https://github.com/joinmarket-webui/jam
 - JoinMarket NG (GitHub): https://github.com/joinmarket-ng/joinmarket-ng

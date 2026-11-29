@@ -85,6 +85,30 @@ docker-push username image_name tag:
     @docker login --username {{username}} --password-stdin ghcr.io
     @docker push ghcr.io/{{image_name}}:{{tag}}
 
+# run fast, offline checks against built images (metadata, contents, entrypoint)
+[group("test")]
+test-container standalone_ng_image='joinmarket-webui/jam-local-standalone-ng' ui_only_image='joinmarket-webui/jam-local-ui-only':
+    @{{project_dir}}/test/container/test-standalone-ng.sh {{standalone_ng_image}}
+    @{{project_dir}}/test/container/test-ui-only.sh {{ui_only_image}}
+
+# run the end-to-end smoke test (regtest) against built images
+[group("test")]
+test-smoke standalone_ng_image='joinmarket-webui/jam-local-standalone-ng' ui_only_image='joinmarket-webui/jam-local-ui-only':
+    @{{project_dir}}/test/smoke/run.sh {{standalone_ng_image}} {{ui_only_image}}
+
+# build both images (from the refs in .env) and run all image tests
+[group("test")]
+test-images:
+    @just docker-build-standalone-ng
+    @just docker-build-ui
+    @just test-container
+    @just test-smoke
+
+# check shell scripts with shellcheck
+[group("test")]
+lint-shell:
+    @{{project_dir}}/test/lint/lint-shell.sh
+
 [group("development")]
 probe-directory-node onion_url port='5222':
     @curl --verbose --proxy socks5h://localhost:9050 {{onion_url}}:{{port}}
