@@ -37,8 +37,6 @@ jobs:
 
       - name: Build and push Docker image for ${{ matrix.context }}
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        env:
-          SOURCE_DATE_EPOCH: 0
         with:
           context: ./${{ matrix.context }}
           outputs: type=cacheonly
