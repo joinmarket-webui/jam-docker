@@ -140,8 +140,9 @@ server {
     location = /jam/api/v0/features {
         auth_request /jam/internal/auth;
 
+        # static file on purpose: `return` would be processed before `auth_request`
         default_type application/json;
-        return 200 '{ "features": { "logs": false } }';
+        alias /usr/share/jam/features.json;
     }
 
     location /jam/api/v0/log/ {

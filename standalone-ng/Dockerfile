@@ -252,9 +252,14 @@ COPY nginx/snippets/proxy-params.conf /etc/nginx/snippets/proxy-params.conf
 COPY nginx/snippets/security-headers.conf /etc/nginx/snippets/security-headers.conf
 COPY nginx/default.conf /etc/nginx/conf.d/default.conf
 
-RUN sed --in-place "s|__BACKEND_VERSION__|${JM_NG_REPO_REF}|g" /etc/nginx/conf.d/default.conf \
-  # Remove the default nginx site that conflicts with our config
-  && rm --force /etc/nginx/sites-enabled/default
+# static response bodies of the jam-specific endpoints (see nginx config)
+RUN mkdir --parents /usr/share/jam \
+    && echo '{ "status": "UP" }' > /usr/share/jam/health.json \
+    && echo '{ "features": { "logs": true } }' > /usr/share/jam/features.json \
+    && echo "{ \"backend\": { \"name\": \"joinmarket-ng\", \"version\": \"${JM_NG_REPO_REF}\" } }" > /usr/share/jam/info.json
+
+# Remove the default nginx site that conflicts with our config
+RUN rm --force /etc/nginx/sites-enabled/default
 
 # Copy logrotate configuration
 COPY --chmod=0644 logrotate/ /etc/logrotate.d/
@@ -277,6 +282,11 @@ RUN mkdir --parents /var/log/jam-ng/jmwalletd \
     && chmod 700 /var/lib/tor
 
 EXPOSE 80
+
+# healthy once nginx serves requests and jmwalletd responds.
+# generous start period: the entrypoint may wait for bitcoind (and READY_FILE) first
+HEALTHCHECK --interval=30s --timeout=10s --start-period=10m --start-interval=5s --retries=5 \
+    CMD curl --fail --silent --output /dev/null "http://127.0.0.1:${JAM_UI_PORT:-80}/jam/api/v0/health" || exit 1
 
 # Set entrypoint
 ENTRYPOINT ["/usr/local/bin/jam-ng-entrypoint.sh"]

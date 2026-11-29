@@ -96,11 +96,18 @@ COPY nginx/snippets/security-headers.conf /etc/nginx/snippets/security-headers.c
 # the `.template` suffix) into `/etc/nginx/conf.d/`.
 COPY nginx/templates/default.conf.template /etc/nginx/templates/default.conf.template
 
+# static response bodies of the jam-specific endpoints (see nginx config)
+RUN mkdir -p /usr/share/jam \
+    && echo '{ "features": { "logs": false } }' > /usr/share/jam/features.json
+
 COPY --chmod=0755 jam-entrypoint.sh /
 
 ENTRYPOINT  [ "/jam-entrypoint.sh" ]
 
 EXPOSE 80
+
+HEALTHCHECK --interval=30s --timeout=10s --start-period=30s --start-interval=5s --retries=3 \
+    CMD wget --quiet --output-document /dev/null http://127.0.0.1:80/jam/api/v0/health || exit 1
 
 # the default parameters to ENTRYPOINT (unless overruled on the command line)
 CMD ["nginx", "-g", "daemon off;"]

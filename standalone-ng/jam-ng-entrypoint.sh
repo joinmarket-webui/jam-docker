@@ -54,7 +54,13 @@ if [ -n "${APP_USER}" ]; then
 
     # SHA-512 crypt; password is passed via stdin to keep it out of the process list
     echo "${BASIC_AUTH_USER}:$(printf '%s' "${BASIC_AUTH_PASS}" | openssl passwd -6 -stdin)" > /etc/nginx/.htpasswd
-    sed --in-place 's/auth_basic off;/auth_basic "JoinMarket WebUI";/g' /etc/nginx/conf.d/default.conf
+    # only replace the server-level directive (locations may explicitly disable auth)
+    sed --in-place 's/auth_basic off; # replaced by the entrypoint if APP_USER is set/auth_basic "JoinMarket WebUI";/' /etc/nginx/conf.d/default.conf
+    # fail closed: never start without authentication if it was requested
+    if ! grep --quiet 'auth_basic "JoinMarket WebUI";' /etc/nginx/conf.d/default.conf; then
+        echo "ERROR: Could not enable basic authentication in /etc/nginx/conf.d/default.conf" >&2
+        exit 1
+    fi
 fi
 
 # nginx listen port override
