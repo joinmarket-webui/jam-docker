@@ -69,14 +69,6 @@ docker-run-shell-standalone-ng:
 docker-lint-standalone-ng:
     @docker run --rm -i hadolint/hadolint:latest-alpine hadolint "$@" - < "./standalone-ng/Dockerfile"
 
-# create "contrib/dinit" docker image
-[group("docker")]
-docker-build-contrib-dinit *args='':
-    @echo "Creating 'dinit' docker image ..."
-    @docker buildx build --load {{args}} \
-        --label "local" \
-        --tag "joinmarket-webui/jam-contrib-dinit" ./contrib/dinit
-
 # size of the docker images
 [group("docker")]
 docker-image-size:
