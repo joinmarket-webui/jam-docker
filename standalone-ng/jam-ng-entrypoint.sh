@@ -52,7 +52,8 @@ if [ -n "${APP_USER}" ]; then
     BASIC_AUTH_USER=${APP_USER:?APP_USER empty or unset}
     BASIC_AUTH_PASS=${APP_PASSWORD:?APP_PASSWORD empty or unset}
 
-    echo "${BASIC_AUTH_USER}:$(openssl passwd -apr1 "${BASIC_AUTH_PASS}")" > /etc/nginx/.htpasswd
+    # SHA-512 crypt; password is passed via stdin to keep it out of the process list
+    echo "${BASIC_AUTH_USER}:$(printf '%s' "${BASIC_AUTH_PASS}" | openssl passwd -6 -stdin)" > /etc/nginx/.htpasswd
     sed --in-place 's/auth_basic off;/auth_basic "JoinMarket WebUI";/g' /etc/nginx/conf.d/default.conf
 fi
 
