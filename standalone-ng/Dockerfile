@@ -19,8 +19,8 @@ ARG S6_OVERLAY_ARMHF_HASH=64fc0a4d8917658e6da5f5878e2e410e92b60faf3d39a9bef1452d
 ARG NODE_IMAGE_VERSION=26.13.1-alpine3.24
 ARG NODE_IMAGE_HASH=6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5
 ARG NODE_IMAGE=node:${NODE_IMAGE_VERSION}@sha256:${NODE_IMAGE_HASH}
-ARG ALPINE_IMAGE_VERSION=3.24.1
-ARG ALPINE_IMAGE_HASH=28bd5fe8b56d1bd048e5babf5b10710ebe0bae67db86916198a6eec434943f8b
+ARG ALPINE_IMAGE_VERSION=3.24.4
+ARG ALPINE_IMAGE_HASH=f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
 ARG ALPINE_IMAGE=alpine:${ALPINE_IMAGE_VERSION}@sha256:${ALPINE_IMAGE_HASH}
 ARG DEBIAN_IMAGE_VERSION=trixie-20261123-slim
 ARG DEBIAN_IMAGE_HASH=8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
@@ -252,9 +252,14 @@ COPY nginx/snippets/proxy-params.conf /etc/nginx/snippets/proxy-params.conf
 COPY nginx/snippets/security-headers.conf /etc/nginx/snippets/security-headers.conf
 COPY nginx/default.conf /etc/nginx/conf.d/default.conf
 
-RUN sed --in-place "s|__BACKEND_VERSION__|${JM_NG_REPO_REF}|g" /etc/nginx/conf.d/default.conf \
-  # Remove the default nginx site that conflicts with our config
-  && rm --force /etc/nginx/sites-enabled/default
+# static response bodies of the jam-specific endpoints (see nginx config)
+RUN mkdir --parents /usr/share/jam \
+    && echo '{ "status": "UP" }' > /usr/share/jam/health.json \
+    && echo '{ "features": { "logs": true } }' > /usr/share/jam/features.json \
+    && echo "{ \"backend\": { \"name\": \"joinmarket-ng\", \"version\": \"${JM_NG_REPO_REF}\" } }" > /usr/share/jam/info.json
+
+# Remove the default nginx site that conflicts with our config
+RUN rm --force /etc/nginx/sites-enabled/default
 
 # Copy logrotate configuration
 COPY --chmod=0644 logrotate/ /etc/logrotate.d/
@@ -277,6 +282,11 @@ RUN mkdir --parents /var/log/jam-ng/jmwalletd \
     && chmod 700 /var/lib/tor
 
 EXPOSE 80
+
+# healthy once nginx serves requests and jmwalletd responds.
+# generous start period: the entrypoint may wait for bitcoind (and READY_FILE) first
+HEALTHCHECK --interval=30s --timeout=10s --start-period=10m --start-interval=5s --retries=5 \
+    CMD curl --fail --silent --output /dev/null "http://127.0.0.1:${JAM_UI_PORT:-80}/jam/api/v0/health" || exit 1
 
 # Set entrypoint
 ENTRYPOINT ["/usr/local/bin/jam-ng-entrypoint.sh"]

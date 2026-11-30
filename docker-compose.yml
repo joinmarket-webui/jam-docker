@@ -12,7 +12,7 @@ services:
       - '41080:80'
     depends_on:
       jam-standalone0:
-        condition: service_started
+        condition: service_healthy
     healthcheck:
       test: ['CMD-SHELL', 'wget --output-document /dev/null http://127.0.0.1:80/jam/api/v0/health || exit 1']
       interval: 10s
@@ -42,7 +42,7 @@ services:
       - '41081:80'
     depends_on:
       jam-standalone1:
-        condition: service_started
+        condition: service_healthy
     healthcheck:
       test: ['CMD-SHELL', 'wget --output-document /dev/null http://127.0.0.1:80/jam/api/v0/health || exit 1']
       interval: 10s
@@ -71,6 +71,14 @@ services:
       - 'jam_standalone0_datadir:/root/.joinmarket-ng'
       - 'bitcoin_regtest_initializer_datadir:/root/.regtest-initializer'
       - 'bitcoin_datadir:/root/.bitcoin_data' # mount bitcoind dir to access .cookie file
+    # explicit healthcheck: published images before the image-level HEALTHCHECK do not provide one
+    healthcheck:
+      test: ['CMD-SHELL', 'curl --fail --silent --output /dev/null http://127.0.0.1:80/api/v1/getinfo || exit 1']
+      interval: 10s
+      timeout: 10s
+      retries: 20
+      start_period: 60s
+      start_interval: 3s
     depends_on:
       bitcoind:
         condition: service_healthy

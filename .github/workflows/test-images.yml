@@ -1,0 +1,142 @@
+name: 'test: images'
+
+on:
+  push:
+    branches: [ master, devel ]
+    paths:
+      - '.env'
+      - 'standalone-ng/**'
+      - 'ui-only/**'
+      - 'test/**'
+      - 'contrib/bitcoin-regtest-initializer/**'
+      - '.github/workflows/test-images.yml'
+  pull_request:
+    branches: [ master, devel ]
+    paths:
+      - '.env'
+      - 'standalone-ng/**'
+      - 'ui-only/**'
+      - 'test/**'
+      - 'contrib/bitcoin-regtest-initializer/**'
+      - '.github/workflows/test-images.yml'
+  workflow_dispatch:
+    inputs:
+      ui_repo_ref:
+        description: 'ui version/branch (defaults to JAM_REPO_REF in .env)'
+        required: false
+        type: string
+      ng_server_repo_ref:
+        description: 'ng server version/branch (defaults to JM_NG_REPO_REF in .env)'
+        required: false
+        type: string
+      skip_release_verification:
+        description: 'enable skipping release verification'
+        required: false
+        default: false
+        type: boolean
+  workflow_call:
+    inputs:
+      ui_repo_ref:
+        description: 'ui version/branch (defaults to JAM_REPO_REF in .env)'
+        required: false
+        type: string
+      ng_server_repo_ref:
+        description: 'ng server version/branch (defaults to JM_NG_REPO_REF in .env)'
+        required: false
+        type: string
+      skip_release_verification:
+        description: 'enable skipping release verification'
+        required: false
+        default: false
+        type: boolean
+
+permissions: {}
+
+jobs:
+  test:
+    name: test (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Resolve versions
+        id: versions
+        env:
+          INPUT_UI_REPO_REF: ${{ inputs.ui_repo_ref }}
+          INPUT_NG_SERVER_REPO_REF: ${{ inputs.ng_server_repo_ref }}
+          INPUT_SKIP_RELEASE_VERIFICATION: ${{ inputs.skip_release_verification }}
+        run: |
+          set -euo pipefail
+          env_value() { sed -n "s/^$1=//p" .env | tr -d '"'; }
+          ui_repo_ref="${INPUT_UI_REPO_REF:-$(env_value JAM_REPO_REF)}"
+          ng_server_repo_ref="${INPUT_NG_SERVER_REPO_REF:-$(env_value JM_NG_REPO_REF)}"
+          # the backend reports its version only reliably for release tags (not for branches)
+          expected_backend_version=""
+          if [[ "${ng_server_repo_ref}" =~ ^v?[0-9]+\.[0-9]+ ]]; then
+            expected_backend_version="${ng_server_repo_ref}"
+          fi
+          {
+            echo "ui_repo_ref=${ui_repo_ref}"
+            echo "ng_server_repo_ref=${ng_server_repo_ref}"
+            echo "expected_backend_version=${expected_backend_version}"
+            echo "skip_release_verification=${INPUT_SKIP_RELEASE_VERIFICATION:-false}"
+          } | tee -a "$GITHUB_OUTPUT"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build standalone-ng image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ./standalone-ng
+          load: true
+          push: false
+          tags: jam-test/standalone-ng:ci
+          cache-from: type=gha,scope=test-standalone-ng-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=test-standalone-ng-${{ matrix.arch }}
+          build-args: |
+            JAM_REPO_REF=${{ steps.versions.outputs.ui_repo_ref }}
+            JM_NG_REPO_REF=${{ steps.versions.outputs.ng_server_repo_ref }}
+            SKIP_RELEASE_VERIFICATION=${{ steps.versions.outputs.skip_release_verification }}
+
+      - name: Build ui-only image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ./ui-only
+          load: true
+          push: false
+          tags: jam-test/ui-only:ci
+          cache-from: type=gha,scope=test-ui-only-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=test-ui-only-${{ matrix.arch }}
+          build-args: |
+            JAM_REPO_REF=${{ steps.versions.outputs.ui_repo_ref }}
+            SKIP_RELEASE_VERIFICATION=${{ steps.versions.outputs.skip_release_verification }}
+
+      - name: Container tests (standalone-ng)
+        env:
+          EXPECTED_UI_VERSION: ${{ steps.versions.outputs.ui_repo_ref }}
+          EXPECTED_BACKEND_VERSION: ${{ steps.versions.outputs.ng_server_repo_ref }}
+        run: ./test/container/test-standalone-ng.sh jam-test/standalone-ng:ci
+
+      - name: Container tests (ui-only)
+        env:
+          EXPECTED_UI_VERSION: ${{ steps.versions.outputs.ui_repo_ref }}
+        run: ./test/container/test-ui-only.sh jam-test/ui-only:ci
+
+      - name: Smoke test (regtest)
+        env:
+          EXPECTED_BACKEND_VERSION: ${{ steps.versions.outputs.expected_backend_version }}
+        run: ./test/smoke/run.sh jam-test/standalone-ng:ci jam-test/ui-only:ci

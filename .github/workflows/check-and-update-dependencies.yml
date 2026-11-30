@@ -3,6 +3,8 @@ name: 'dispatch: check and update dependencies'
 on:
   workflow_dispatch:
 
+permissions: {}
+
 jobs:
   readenv:
     runs-on: ubuntu-latest
@@ -31,6 +33,9 @@ jobs:
   check-ui:
     uses: ./.github/workflows/update-dependency-version.yml
     needs: readenv
+    permissions:
+      contents: write
+      pull-requests: write
     with:
       repo_url: ${{ needs.readenv.outputs.ui_repo_url }}
       current_tag: ${{ needs.readenv.outputs.ui_repo_ref }}
@@ -39,6 +44,9 @@ jobs:
   check-joinmarket-ng:
     uses: ./.github/workflows/update-dependency-version.yml
     needs: readenv
+    permissions:
+      contents: write
+      pull-requests: write
     with:
       repo_url: ${{ needs.readenv.outputs.jm_ng_repo_url }}
       current_tag: ${{ needs.readenv.outputs.jm_ng_repo_ref }}

@@ -102,11 +102,23 @@ The following environment variables control the configuration:
 ### Run
 ```sh
 docker run --rm -it \
-  --env BITCOIN__RPC_URL="https://CHANGEME:8332" \
+  --env BITCOIN__RPC_URL="http://CHANGEME:8332" \
   --env BITCOIN__RPC_USER="CHANGEME" \
   --env BITCOIN__RPC_PASSWORD="CHANGEME" \
   --publish "127.0.0.1:8080:80" \
   ghcr.io/joinmarket-webui/jam-standalone-ng:latest
+```
+
+#### Connecting to bitcoind on the Docker host
+bitcoind only accepts RPC connections from localhost by default. To reach it from the container
+(`--add-host host.docker.internal:host-gateway`, `BITCOIN__RPC_URL=http://host.docker.internal:8332`),
+add to `bitcoin.conf` and allow the traffic in the host firewall (e.g. firewalld or ufw):
+
+```
+rpcbind=127.0.0.1
+rpcbind=172.17.0.1         # docker bridge gateway; dockerd must start before bitcoind
+rpcallowip=127.0.0.1
+rpcallowip=172.31.39.0/24  # container subnet, pinned in docker-compose.mainnet.yml
 ```
 
 #### Configuration
@@ -135,7 +147,7 @@ and [`settings.py`](https://github.com/joinmarket-ng/joinmarket-ng/blob/main/jmc
 Example for running with customized config variables:
 ```sh
 docker run --rm -it \
-  --env BITCOIN__RPC_URL="https://CHANGEME:8332" \
+  --env BITCOIN__RPC_URL="http://CHANGEME:8332" \
   --env BITCOIN__RPC_USER="CHANGEME" \
   --env BITCOIN__RPC_PASSWORD="CHANGEME" \
   --env LOGGING__LEVEL="INFO" \
@@ -184,6 +196,26 @@ Tor is installed from the [Tor Project's signed Debian repository](https://suppo
 ```sh
 docker run --rm -i hadolint/hadolint:latest-alpine hadolint "$@" - < "./standalone-ng/Dockerfile"
 ```
+
+
+## Testing
+The images are tested in CI on `amd64` and `arm64` (see `.github/workflows/test-images.yml`).
+Images are only published if these tests pass.
+
+- `test/container/`: fast, offline checks of a built image (labels, bundled contents, entrypoint/nginx configuration variants)
+- `test/smoke/`: end-to-end test against a regtest environment (UI, API proxy, websocket, orderbook watcher, basic auth, wallet create/unlock)
+
+Run them locally (requires [just](https://github.com/casey/just), `curl` and `jq`):
+```sh
+# build both images from the refs in `.env` and run all tests
+just test-images
+
+# or run the tests against existing images
+just test-container <standalone-ng image> <ui-only image>
+just test-smoke <standalone-ng image> <ui-only image>
+```
+
+Set `KEEP_RUNNING=true` to keep the smoke test environment running after the test (e.g. for debugging).
 
 
 ## Resources

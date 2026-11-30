@@ -38,7 +38,23 @@ env:
   REGISTRY: ghcr.io
 
 jobs:
+  # images are only published if they pass the tests (on amd64 and arm64).
+  # Known limitations:
+  # - the published images are rebuilt from the same refs, i.e. they are not
+  #   byte-identical to the tested ones (a branch ref may even have moved).
+  # - both images are always tested, regardless of `images_matrix`
+  #   (the smoke test requires both).
+  test:
+    uses: ./.github/workflows/test-images.yml
+    permissions:
+      contents: read
+    with:
+      ui_repo_ref: ${{ inputs.ui_repo_ref }}
+      ng_server_repo_ref: ${{ inputs.ng_server_repo_ref }}
+      skip_release_verification: ${{ inputs.skip_release_verification }}
+
   build-and-push-image:
+    needs: test
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -52,15 +68,19 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Get commit timestamp
+        id: commit
+        run: echo "timestamp=$(git log -1 --format=%ct)" >> "$GITHUB_OUTPUT"
+
       - name: Set up QEMU
-        uses: docker/setup-qemu-action@96fe6ef7f33517b61c61be40b68a1882f3264fb8 # v4.2.0
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
 
       - name: Set up Docker Buildx
         id: buildx
-        uses: docker/setup-buildx-action@bb05f3f5519dd87d3ba754cc423b652a5edd6d2c # v4.2.0
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       - name: Log in to the Container registry
-        uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
@@ -77,9 +97,10 @@ jobs:
             org.opencontainers.image.description=${{ inputs.description }}
 
       - name: Build and push Docker image for ${{ matrix.context }}
-        uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a # v7.3.0
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         env:
-          SOURCE_DATE_EPOCH: 0
+          # use the commit time as image creation time (instead of the build time)
+          SOURCE_DATE_EPOCH: ${{ steps.commit.outputs.timestamp }}
         with:
           context: ./${{ matrix.context }}
           platforms: linux/amd64,linux/arm64
