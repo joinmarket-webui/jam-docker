@@ -2,7 +2,7 @@ services:
   jam-standalone-mainnet:
     image: ghcr.io/joinmarket-webui/jam-standalone-ng:CHANGEME
     extra_hosts:
-      # allows reaching a bitcoind running on the docker host via "host.docker.internal"
+      # reach bitcoind on the docker host (requires bitcoin.conf changes, see readme)
       - 'host.docker.internal:host-gateway'
     environment:
       # basic authentication for the UI (recommended; strongly recommended if the port is exposed beyond localhost)
@@ -25,6 +25,13 @@ services:
       - '127.0.0.1:39080:80'
     volumes:
       - 'jam_standalone_mainnet_datadir:/root/.joinmarket-ng'
+
+networks:
+  default:
+    ipam:
+      config:
+        # pinned for bitcoind's `rpcallowip` (see readme); change both if it collides
+        - subnet: 172.31.39.0/24
 
 volumes:
   jam_standalone_mainnet_datadir:

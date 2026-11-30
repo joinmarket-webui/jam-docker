@@ -109,6 +109,18 @@ docker run --rm -it \
   ghcr.io/joinmarket-webui/jam-standalone-ng:latest
 ```
 
+#### Connecting to bitcoind on the Docker host
+bitcoind only accepts RPC connections from localhost by default. To reach it from the container
+(`--add-host host.docker.internal:host-gateway`, `BITCOIN__RPC_URL=http://host.docker.internal:8332`),
+add to `bitcoin.conf` and allow the traffic in the host firewall (e.g. firewalld or ufw):
+
+```
+rpcbind=127.0.0.1
+rpcbind=172.17.0.1         # docker bridge gateway; dockerd must start before bitcoind
+rpcallowip=127.0.0.1
+rpcallowip=172.31.39.0/24  # container subnet, pinned in docker-compose.mainnet.yml
+```
+
 #### Configuration
 The upstream `config.toml.template` is the canonical list of settings. Every
 nested `[section] key` can be supplied as an environment variable by uppercasing
