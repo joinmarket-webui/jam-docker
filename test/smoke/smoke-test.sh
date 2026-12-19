@@ -153,6 +153,13 @@ res="$(http "${STANDALONE_NG_URL}" --header "${auth_header}" "${STANDALONE_NG_UR
 expect_status "GET /jam/api/v0/log/jmwalletd_stdout.log (with token)" 200 "${res}"
 res="$(http "${STANDALONE_NG_URL}" "${STANDALONE_NG_URL}/jam/api/v0/log/jmwalletd_stdout.log")"
 expect_status "GET /jam/api/v0/log/jmwalletd_stdout.log (without token) is rejected" 401 "${res}"
+for path in /jam/api/v0/log/jmwalletd_stdout.log /jam/api/v0/log/nginx/access.log; do
+    cache_control="$(curl --silent --max-time 60 --user "${BASIC_AUTH}" --header "${auth_header}" \
+        --output /dev/null --dump-header - "${STANDALONE_NG_URL}${path}" \
+        | tr -d '\r' | grep -i '^cache-control:' | sed 's/^[^:]*:[[:space:]]*//')"
+    check_eq "GET ${path} sends a single Cache-Control header (no-cache)" \
+        "no-cache, no-store, must-revalidate" "${cache_control}"
+done
 
 res="$(http "${STANDALONE_NG_URL}" --header "${auth_header}" "${STANDALONE_NG_URL}/api/v1/wallet/${WALLET_NAME}/lock")"
 expect_status "GET /api/v1/wallet/<name>/lock" 200 "${res}"

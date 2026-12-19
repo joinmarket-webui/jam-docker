@@ -86,5 +86,18 @@ check "serves the UI and the health endpoint (with security headers)" \
         wget -q -O - http://127.0.0.1/jam/api/v0/health | grep -q "\"UP\"" || { echo "health: unexpected body"; exit 1; }
         wget -q -O - http://127.0.0.1/ | grep -q "<div id=\"root\"" || { echo "GET /: UI not served"; exit 1; }
         wget -q -S -O /dev/null http://127.0.0.1/ 2>&1 | grep -qi "Content-Security-Policy" || { echo "GET /: CSP header missing"; exit 1; }'
+check "a single Cache-Control header is sent (no-cache for html, immutable for assets)" \
+    docker exec "${container}" sh -c '
+        set -e
+        # usage: expect_cache_control <path> <expected value>
+        expect_cache_control() {
+            values="$(wget -q -S -O /dev/null "http://127.0.0.1$1" 2>&1 | tr -d "\r" | sed -n "s/^ *cache-control: //Ip")"
+            [ "${values}" = "$2" ] || { echo "$1: expected a single Cache-Control \"$2\", got:"; echo "${values}"; exit 1; }
+        }
+        expect_cache_control / "no-cache, no-store, must-revalidate"
+        expect_cache_control /index.html "no-cache, no-store, must-revalidate"
+        asset="$(cd /app && find assets -type f -name "*.js" | head -n 1)"
+        [ -n "${asset}" ] || { echo "no js asset found in /app/assets"; exit 1; }
+        expect_cache_control "/${asset}" "public, max-age=31536000, immutable"'
 
 finish

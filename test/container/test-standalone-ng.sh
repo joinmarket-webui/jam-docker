@@ -82,6 +82,21 @@ check "nginx config is valid, no basic auth, listens on :80, self-signed cert cr
         nginx
         [ "$(code http://127.0.0.1/)" = 200 ] || { echo "GET /: expected 200 (no basic auth)"; exit 1; }'
 
+check "a single Cache-Control header is sent (no-cache for html, immutable for assets)" \
+    run_in_image -- '
+        /usr/local/bin/jam-ng-entrypoint.sh
+        nginx
+        # usage: expect_cache_control <path> <expected value>
+        expect_cache_control() {
+            values="$(curl --silent --output /dev/null --dump-header - "http://127.0.0.1$1" | tr -d "\r" | sed -n "s/^cache-control: //Ip")"
+            [ "${values}" = "$2" ] || { echo "$1: expected a single Cache-Control \"$2\", got:"; echo "${values}"; exit 1; }
+        }
+        expect_cache_control / "no-cache, no-store, must-revalidate"
+        expect_cache_control /index.html "no-cache, no-store, must-revalidate"
+        asset="$(cd /app && find assets -type f -name "*.js" | head -n 1)"
+        [ -n "${asset}" ] || { echo "no js asset found in /app/assets"; exit 1; }
+        expect_cache_control "/${asset}" "public, max-age=31536000, immutable"'
+
 section "entrypoint: basic auth"
 check "APP_USER/APP_PASSWORD enable SHA-512 basic auth (health endpoint stays open)" \
     run_in_image -e APP_USER=jam -e 'APP_PASSWORD=s3cret p@ss$!' -- '
