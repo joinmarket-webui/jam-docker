@@ -119,6 +119,7 @@ rpcbind=127.0.0.1
 rpcbind=172.17.0.1         # docker bridge gateway; dockerd must start before bitcoind
 rpcallowip=127.0.0.1
 rpcallowip=172.31.39.0/24  # container subnet, pinned in docker-compose.mainnet.yml
+rpcallowip=172.17.0.0/16   # default bridge, for docker run
 ```
 
 #### Configuration
