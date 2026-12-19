@@ -218,6 +218,12 @@ just test-smoke <standalone-ng image> <ui-only image>
 
 Set `KEEP_RUNNING=true` to keep the smoke test environment running after the test (e.g. for debugging).
 
+Shell scripts are checked with [shellcheck](https://www.shellcheck.net/) in CI (see `.github/workflows/lint.yml`).
+Run it locally (requires `docker`; shellcheck runs from a pinned image):
+```sh
+just lint-shell
+```
+
 
 ## Resources
 - Jam (GitHub): https://github.com/joinmarket-webui/jam

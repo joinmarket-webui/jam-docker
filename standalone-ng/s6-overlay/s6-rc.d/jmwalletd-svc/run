@@ -1,2 +1,3 @@
 #!/command/with-contenv sh
+# shellcheck shell=sh
 exec /opt/venv/bin/jmwalletd 2>&1

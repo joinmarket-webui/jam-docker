@@ -1,4 +1,5 @@
 #!/bin/sh
+# shellcheck shell=busybox
 set -Eeuo pipefail
 
 export _BTC_USER="${RPC_USER}:${RPC_PASSWORD}"
@@ -12,8 +13,11 @@ fi
 
 MINE_BLOCKS=101
 
+# shellcheck source=contrib/bitcoin-regtest-initializer/wait-for-bitcoind.sh
 source /usr/local/bin/wait-for-bitcoind.sh
+# shellcheck source=contrib/bitcoin-regtest-initializer/mine-blocks.sh
 source /usr/local/bin/mine-blocks.sh "${MINE_BLOCKS}"
+# shellcheck source=contrib/bitcoin-regtest-initializer/wait-for-blocks.sh
 source /usr/local/bin/wait-for-blocks.sh "${MINE_BLOCKS}"
 
 if [ "${READY_FILE}" ] && [ ! -f "${READY_FILE}" ]; then
