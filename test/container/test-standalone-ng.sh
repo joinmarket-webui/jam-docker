@@ -82,6 +82,23 @@ check "nginx config is valid, no basic auth, listens on :80, self-signed cert cr
         nginx
         [ "$(code http://127.0.0.1/)" = 200 ] || { echo "GET /: expected 200 (no basic auth)"; exit 1; }'
 
+check "security headers are set once on all locations, also those adding their own headers" \
+    run_in_image -- '
+        /usr/local/bin/jam-ng-entrypoint.sh
+        nginx
+        mapfile -t expected < <(sed -n "s/^add_header \([^ ]*\) .*/\1/p" /etc/nginx/snippets/security-headers.conf)
+        [ "${#expected[@]}" -ge 8 ] || { echo "expected at least 8 security headers, found ${#expected[@]}"; exit 1; }
+        # "/", the health and the log endpoints add a Cache-Control header of their own
+        for path in / /index.html /jam/api/v0/health /jam/api/v0/features /jam/api/v0/info \
+            /jam/api/v0/log/jmwalletd_stdout.log /jam/api/v0/log/nginx/access.log \
+            /api/v1/session /jmws /obwatch/; do
+            headers="$(curl --silent --output /dev/null --dump-header - "http://127.0.0.1${path}")"
+            for header in "${expected[@]}"; do
+                count="$(grep -ci "^${header}:" <<< "${headers}" || true)"
+                [ "${count}" = 1 ] || { echo "${path}: expected header ${header} once, found ${count}"; echo "${headers}"; exit 1; }
+            done
+        done'
+
 check "a single Cache-Control header is sent (no-cache for html, immutable for assets)" \
     run_in_image -- '
         /usr/local/bin/jam-ng-entrypoint.sh
