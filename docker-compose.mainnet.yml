@@ -2,7 +2,8 @@ services:
   jam-standalone-mainnet:
     image: ghcr.io/joinmarket-webui/jam-standalone-ng:CHANGEME
     extra_hosts:
-      # reach bitcoind on the docker host (requires bitcoin.conf changes, see readme)
+      # reach bitcoind on the docker host (requires bitcoin.conf changes, see readme;
+      # also recommended there: `walletbroadcast=0`)
       - 'host.docker.internal:host-gateway'
     environment:
       # basic authentication for the UI (recommended; strongly recommended if the port is exposed beyond localhost)

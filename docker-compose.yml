@@ -154,6 +154,7 @@ services:
       -rpcauth=regtest:20b58677979ad9d3cf4b78b1d6e85e44$$2ec3e1e1c00c7c58d7aff1d4bf96e4a984ea1af5d676d862fd0faa857a1d4d7c
       -datadir=/home/bitcoin/data
       -walletdir=/home/bitcoin/walletdata
+      -walletbroadcast=0
       -regtest=1
       -server=1
       -port=39388
