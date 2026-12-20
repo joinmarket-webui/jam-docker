@@ -120,7 +120,7 @@ rpcbind=172.17.0.1         # docker bridge gateway; dockerd must start before bi
 rpcallowip=127.0.0.1
 rpcallowip=172.31.39.0/24  # container subnet, pinned in docker-compose.mainnet.yml
 rpcallowip=172.17.0.0/16   # default bridge, for docker run
-walletbroadcast=0          # recommended for privacy (see joinmarket-ng docs/setup.md)
+walletbroadcast=0          # only on a node used just for joinmarket-ng, stops all Core wallets on it from broadcasting
 ```
 
 #### Configuration
