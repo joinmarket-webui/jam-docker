@@ -1,2 +1,3 @@
 #!/command/execlineb -P
-s6-log -b -- /var/log/jam-ng/jmwalletd
+# label each line and pass it on to the container output (docker logs)
+s6-format-filter "[jmwalletd] %s"

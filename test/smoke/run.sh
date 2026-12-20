@@ -27,13 +27,6 @@ print_logs() {
     echo "::group::docker compose logs"
     compose logs --no-color --tail 200 || true
     echo "::endgroup::"
-    # s6 services in standalone-ng log to files, not to stdout
-    for log in jmwalletd obwatcher tor nginx/error.log; do
-        echo "::group::standalone-ng: /var/log/jam-ng/${log}"
-        compose exec -T standalone-ng sh -c \
-            "if [ -d '/var/log/jam-ng/${log}' ]; then tail -n 200 '/var/log/jam-ng/${log}/current'; else tail -n 200 '/var/log/jam-ng/${log}'; fi" || true
-        echo "::endgroup::"
-    done
 }
 
 cleanup() {
@@ -82,4 +75,39 @@ compose up --detach --build standalone-ng ui-only
 wait_healthy standalone-ng
 wait_healthy ui-only
 
+# nginx access logs are disabled: provoke an error log entry (unknown basic
+# auth user) so that the nginx label check below has a line to look for
+curl --silent --output /dev/null --user "invalid:invalid" \
+    "http://127.0.0.1:${STANDALONE_NG_PORT:-18080}/" || true
+
 "${SCRIPT_DIR}/smoke-test.sh"
+
+# all s6 services in standalone-ng write labelled lines to the container output
+echo "== standalone-ng: container output"
+output="$(compose logs --no-color --no-log-prefix standalone-ng)"
+for label in jmwalletd obwatcher tor nginx; do
+    if grep --quiet "^\[${label}\] " <<< "${output}"; then
+        echo "  ok    ${label} output is part of the container output"
+    else
+        echo "  FAIL  ${label} output is missing from the container output"
+        exit 1
+    fi
+done
+
+# nginx access logs are disabled for privacy: the requests of the smoke test
+# must not show up (an access log line ends the request with a status code).
+# only nginx output is checked: jmwalletd's http server (uvicorn) still writes
+# its own access log lines, which can not be configured yet (upstream).
+access_log_pattern='HTTP/[0-9.]+" [0-9]{3} '
+nginx_output="$(grep '^\[nginx\] ' <<< "${output}" || true)"
+if grep --quiet --extended-regexp "${access_log_pattern}" <<< "${nginx_output}"; then
+    echo "  FAIL  standalone-ng: nginx output contains access log lines"
+    exit 1
+fi
+echo "  ok    standalone-ng: nginx output contains no access log lines"
+ui_only_output="$(compose logs --no-color --no-log-prefix ui-only)"
+if grep --quiet --extended-regexp "${access_log_pattern}" <<< "${ui_only_output}"; then
+    echo "  FAIL  ui-only: container output contains access log lines"
+    exit 1
+fi
+echo "  ok    ui-only: container output contains no access log lines"

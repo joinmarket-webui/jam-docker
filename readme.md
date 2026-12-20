@@ -109,6 +109,9 @@ docker run --rm -it \
   ghcr.io/joinmarket-webui/jam-standalone-ng:latest
 ```
 
+#### Logs
+All services write to the container output (`docker logs`), each line prefixed with its service name, e.g. `[jmwalletd]`. nginx access logs are disabled.
+
 #### Connecting to bitcoind on the Docker host
 bitcoind only accepts RPC connections from localhost by default. To reach it from the container
 (`--add-host host.docker.internal:host-gateway`, `BITCOIN__RPC_URL=http://host.docker.internal:8332`),
