@@ -68,6 +68,13 @@ check "s6 run scripts are executable" \
         for f in /etc/s6-overlay/s6-rc.d/*/run /etc/s6-overlay/s6-rc.d/tor-ready/up; do
             [ -x "$f" ] || { echo "not executable: $f"; exit 1; }
         done'
+check "s6 user bundle is defined in user-bundles.d (not deprecated s6-rc.d/user)" \
+    docker run --rm --entrypoint /bin/bash "${IMAGE}" -c '
+        set -e
+        [ ! -e /etc/s6-overlay/s6-rc.d/user ] || { echo "/etc/s6-overlay/s6-rc.d/user exists"; exit 1; }
+        for svc in tor tor-ready tor-log jmwalletd-svc jmwalletd-svc-log obwatcher obwatcher-log nginx-svc nginx-svc-log; do
+            [ -e "/etc/s6-overlay/user-bundles.d/user/contents.d/${svc}" ] || { echo "not in user bundle: ${svc}"; exit 1; }
+        done'
 check "backend version is part of /jam/api/v0/info response" \
     docker run --rm --entrypoint grep "${IMAGE}" -qF "\"version\": \"${server_version}\"" /usr/share/jam/info.json
 

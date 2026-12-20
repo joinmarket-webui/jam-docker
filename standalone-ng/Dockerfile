@@ -239,6 +239,14 @@ COPY --from=venv-builder /build/jmwalletd/rootfs/etc/s6-overlay /etc/s6-overlay
 # upstream ones (jmwalletd-svc/run, obwatcher/run)
 COPY s6-overlay/ /etc/s6-overlay/
 
+# Upstream defines its `user` bundle in s6-rc.d, which s6-overlay deprecates
+# (warning on startup). Merge its contents into user-bundles.d instead, so that
+# services added upstream are still started.
+RUN if [ -d /etc/s6-overlay/s6-rc.d/user ]; then \
+        cp --recursive --no-clobber /etc/s6-overlay/s6-rc.d/user/contents.d/. /etc/s6-overlay/user-bundles.d/user/contents.d/ \
+        && rm --recursive --force /etc/s6-overlay/s6-rc.d/user; \
+    fi
+
 # Ensure all run scripts are executable.
 # Upstream joinmarket-ng scripts (e.g. tor/run, tor-ready/up) are copied from
 # the venv-builder stage and may not have the execute bit set.
