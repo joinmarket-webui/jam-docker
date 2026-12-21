@@ -17,7 +17,6 @@ ARG S6_OVERLAY_VERSION=3.2.3.2
 ARG S6_OVERLAY_NOARCH_HASH=5379750ed30a84bbd2e2dd74847ba6b5bd29cd0b2e3ea2ec58049b57eb2eda12
 ARG S6_OVERLAY_X86_64_HASH=e6befcc96a437a3831386ecfc51808c5d3e939dc5fe3c02ae9284599e8aa2408
 ARG S6_OVERLAY_AARCH64_HASH=b17f17a82e7a515c682a91edaf2ffdabb73f891981b6c1fd712115693a2f8b4c
-ARG S6_OVERLAY_ARMHF_HASH=64fc0a4d8917658e6da5f5878e2e410e92b60faf3d39a9bef1452dabe031dd40
 
 ARG NODE_IMAGE_VERSION=26.15.1-alpine3.24
 ARG NODE_IMAGE_HASH=dd6f241b9c59c6b93629e3b597f4581a834bce342b9834a68cd6cb264abe113f
@@ -139,7 +138,6 @@ ARG S6_OVERLAY_VERSION
 ARG S6_OVERLAY_NOARCH_HASH
 ARG S6_OVERLAY_X86_64_HASH
 ARG S6_OVERLAY_AARCH64_HASH
-ARG S6_OVERLAY_ARMHF_HASH
 
 # Set Docker labels
 LABEL maintainer="${MAINTAINER}"
@@ -191,7 +189,6 @@ RUN gpg --batch --dearmor --output /usr/share/keyrings/deb.torproject.org-keyrin
 RUN case "$(uname -m)" in \
         x86_64) S6_ARCH=x86_64; S6_HASH=${S6_OVERLAY_X86_64_HASH} ;; \
         aarch64) S6_ARCH=aarch64; S6_HASH=${S6_OVERLAY_AARCH64_HASH} ;; \
-        armv7l) S6_ARCH=armhf; S6_HASH=${S6_OVERLAY_ARMHF_HASH} ;; \
         *) echo "Unsupported architecture: $(uname -m)" && exit 1 ;; \
     esac \
     && curl --fail --silent --show-error --location --remote-name "https://github.com/just-containers/s6-overlay/releases/download/v${S6_OVERLAY_VERSION}/s6-overlay-noarch.tar.xz" \
