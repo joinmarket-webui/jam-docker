@@ -10,11 +10,13 @@ ARG JM_NG_REPO_REF=main
 
 ARG SKIP_RELEASE_VERIFICATION=false
 
+# nginx (mainline) from nginx.org, see apt/nginx/nginx.sources
+ARG NGINX_VERSION=1.31.11-1~trixie
+
 ARG S6_OVERLAY_VERSION=3.2.3.2
 ARG S6_OVERLAY_NOARCH_HASH=5379750ed30a84bbd2e2dd74847ba6b5bd29cd0b2e3ea2ec58049b57eb2eda12
 ARG S6_OVERLAY_X86_64_HASH=e6befcc96a437a3831386ecfc51808c5d3e939dc5fe3c02ae9284599e8aa2408
 ARG S6_OVERLAY_AARCH64_HASH=b17f17a82e7a515c682a91edaf2ffdabb73f891981b6c1fd712115693a2f8b4c
-ARG S6_OVERLAY_ARMHF_HASH=64fc0a4d8917658e6da5f5878e2e410e92b60faf3d39a9bef1452dabe031dd40
 
 ARG NODE_IMAGE_VERSION=26.15.1-alpine3.24
 ARG NODE_IMAGE_HASH=dd6f241b9c59c6b93629e3b597f4581a834bce342b9834a68cd6cb264abe113f
@@ -129,13 +131,13 @@ RUN . /opt/venv/bin/activate \
 # --- Runtime stage
 FROM ${DEBIAN_IMAGE} AS runtime
 ARG MAINTAINER
+ARG NGINX_VERSION
 ARG JAM_REPO_REF
 ARG JM_NG_REPO_REF
 ARG S6_OVERLAY_VERSION
 ARG S6_OVERLAY_NOARCH_HASH
 ARG S6_OVERLAY_X86_64_HASH
 ARG S6_OVERLAY_AARCH64_HASH
-ARG S6_OVERLAY_ARMHF_HASH
 
 # Set Docker labels
 LABEL maintainer="${MAINTAINER}"
@@ -147,7 +149,6 @@ SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 # Install runtime dependencies (includes python3 so the venv symlinks resolve)
 RUN apt-get update \
     && apt-get install --quiet --no-install-recommends --no-install-suggests --yes \
-        nginx \
         curl \
         gnupg \
         xz-utils \
@@ -165,13 +166,20 @@ RUN apt-get update \
 
 COPY apt/tor/tor.sources /etc/apt/sources.list.d/tor.sources
 COPY apt/tor/tor-repository.asc /tmp/tor-repository.asc
+# nginx from nginx.org: debian's nginx is too old for `add_header_inherit` (>=1.29.3).
+# the version is pinned, so a build fails instead of falling back to debian's nginx.
+COPY apt/nginx/nginx.sources /etc/apt/sources.list.d/nginx.sources
+COPY apt/nginx/nginx.pref /etc/apt/preferences.d/99nginx
+COPY apt/nginx/nginx-repository.asc /tmp/nginx-repository.asc
 
 RUN gpg --batch --dearmor --output /usr/share/keyrings/deb.torproject.org-keyring.gpg /tmp/tor-repository.asc \
-    && rm --force /tmp/tor-repository.asc \
+    && gpg --batch --dearmor --output /usr/share/keyrings/nginx-archive-keyring.gpg /tmp/nginx-repository.asc \
+    && rm --force /tmp/tor-repository.asc /tmp/nginx-repository.asc \
     && apt-get update \
     && apt-get install --quiet --no-install-recommends --no-install-suggests --yes \
         tor \
         deb.torproject.org-keyring \
+        "nginx=${NGINX_VERSION}" \
     && apt-get clean \
     && rm --recursive --force /var/lib/apt/lists/* \
     && rm --recursive --force /var/log/dpkg.log /var/log/apt/*
@@ -181,7 +189,6 @@ RUN gpg --batch --dearmor --output /usr/share/keyrings/deb.torproject.org-keyrin
 RUN case "$(uname -m)" in \
         x86_64) S6_ARCH=x86_64; S6_HASH=${S6_OVERLAY_X86_64_HASH} ;; \
         aarch64) S6_ARCH=aarch64; S6_HASH=${S6_OVERLAY_AARCH64_HASH} ;; \
-        armv7l) S6_ARCH=armhf; S6_HASH=${S6_OVERLAY_ARMHF_HASH} ;; \
         *) echo "Unsupported architecture: $(uname -m)" && exit 1 ;; \
     esac \
     && curl --fail --silent --show-error --location --remote-name "https://github.com/just-containers/s6-overlay/releases/download/v${S6_OVERLAY_VERSION}/s6-overlay-noarch.tar.xz" \
@@ -257,9 +264,6 @@ RUN mkdir --parents /usr/share/jam \
     && echo '{ "status": "UP" }' > /usr/share/jam/health.json \
     && echo '{ "features": { "logs": true } }' > /usr/share/jam/features.json \
     && echo "{ \"backend\": { \"name\": \"joinmarket-ng\", \"version\": \"${JM_NG_REPO_REF}\" } }" > /usr/share/jam/info.json
-
-# Remove the default nginx site that conflicts with our config
-RUN rm --force /etc/nginx/sites-enabled/default
 
 # Copy logrotate configuration
 COPY --chmod=0644 logrotate/ /etc/logrotate.d/

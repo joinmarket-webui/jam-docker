@@ -1,4 +1,5 @@
 #!/bin/sh
+# shellcheck shell=busybox
 set -Eeuo pipefail
 
 BLOCKS=${1:-101} # default to mine a single block

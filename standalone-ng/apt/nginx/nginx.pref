@@ -1,0 +1,5 @@
+# prefer nginx packages from nginx.org over the (older) debian ones
+Package: nginx nginx-*
+Pin: origin nginx.org
+Pin: release o=nginx
+Pin-Priority: 900

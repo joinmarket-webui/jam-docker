@@ -27,12 +27,6 @@ map $uri $cache_control {
     ~*\.(css|js|json|jpg|jpeg|png|gif|ico|svg|woff|woff2|ttf|otf|eot)$  "public, max-age=31536000, immutable";
 }
 
-map $uri $expires_value {
-    default                         1d;
-    ~*\.(html|htm)$                 -1;
-    ~*\.(css|js|json|jpg|jpeg|png|gif|ico|svg|woff|woff2|ttf|otf|eot)$  365d;
-}
-
 server {
     listen 80;
     listen [::]:80;
@@ -57,7 +51,6 @@ server {
         try_files $uri $uri/ /index.html;
         
         add_header Cache-Control $cache_control;
-        expires $expires_value;
     }
 
     location /api/ {

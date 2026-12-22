@@ -82,6 +82,38 @@ check "nginx config is valid, no basic auth, listens on :80, self-signed cert cr
         nginx
         [ "$(code http://127.0.0.1/)" = 200 ] || { echo "GET /: expected 200 (no basic auth)"; exit 1; }'
 
+check "security headers are set once on all locations, also those adding their own headers" \
+    run_in_image -- '
+        /usr/local/bin/jam-ng-entrypoint.sh
+        nginx
+        mapfile -t expected < <(sed -n "s/^add_header \([^ ]*\) .*/\1/p" /etc/nginx/snippets/security-headers.conf)
+        [ "${#expected[@]}" -ge 8 ] || { echo "expected at least 8 security headers, found ${#expected[@]}"; exit 1; }
+        # "/", the health and the log endpoints add a Cache-Control header of their own
+        for path in / /index.html /jam/api/v0/health /jam/api/v0/features /jam/api/v0/info \
+            /jam/api/v0/log/jmwalletd_stdout.log /jam/api/v0/log/nginx/access.log \
+            /api/v1/session /jmws /obwatch/; do
+            headers="$(curl --silent --output /dev/null --dump-header - "http://127.0.0.1${path}")"
+            for header in "${expected[@]}"; do
+                count="$(grep -ci "^${header}:" <<< "${headers}" || true)"
+                [ "${count}" = 1 ] || { echo "${path}: expected header ${header} once, found ${count}"; echo "${headers}"; exit 1; }
+            done
+        done'
+
+check "a single Cache-Control header is sent (no-cache for html, immutable for assets)" \
+    run_in_image -- '
+        /usr/local/bin/jam-ng-entrypoint.sh
+        nginx
+        # usage: expect_cache_control <path> <expected value>
+        expect_cache_control() {
+            values="$(curl --silent --output /dev/null --dump-header - "http://127.0.0.1$1" | tr -d "\r" | sed -n "s/^cache-control: //Ip")"
+            [ "${values}" = "$2" ] || { echo "$1: expected a single Cache-Control \"$2\", got:"; echo "${values}"; exit 1; }
+        }
+        expect_cache_control / "no-cache, no-store, must-revalidate"
+        expect_cache_control /index.html "no-cache, no-store, must-revalidate"
+        asset="$(cd /app && find assets -type f -name "*.js" | head -n 1)"
+        [ -n "${asset}" ] || { echo "no js asset found in /app/assets"; exit 1; }
+        expect_cache_control "/${asset}" "public, max-age=31536000, immutable"'
+
 section "entrypoint: basic auth"
 check "APP_USER/APP_PASSWORD enable SHA-512 basic auth (health endpoint stays open)" \
     run_in_image -e APP_USER=jam -e 'APP_PASSWORD=s3cret p@ss$!' -- '

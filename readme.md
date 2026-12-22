@@ -187,12 +187,15 @@ docker build --label "local" \
 
 Tor is installed from the [Tor Project's signed Debian repository](https://support.torproject.org/little-t-tor/getting-started/installing/), using the latest available package when the installation step runs.
 
+nginx is installed from the [official nginx.org repository](https://nginx.org/en/linux_packages.html#Debian) (mainline), pinned to the version in `NGINX_VERSION`.
+
 #### Build args
 - `SKIP_RELEASE_VERIFICATION` (optional, defaults to `false`; enable skipping release verification)
 - `JAM_REPO` (ui git repo; defaults to `https://github.com/joinmarket-webui/jam`)
 - `JAM_REPO_REF` (ui git ref; defaults to `master`)
 - `JM_NG_REPO` (backend git repo; defaults to `https://github.com/joinmarket-ng/joinmarket-ng`)
 - `JM_NG_REPO_REF` (backend git ref; defaults to `main`)
+- `NGINX_VERSION` (nginx package version from the nginx.org mainline repository; e.g. `1.31.11-1~trixie`)
 
 ### Lint
 ```sh
@@ -218,6 +221,12 @@ just test-smoke <standalone-ng image> <ui-only image>
 ```
 
 Set `KEEP_RUNNING=true` to keep the smoke test environment running after the test (e.g. for debugging).
+
+Shell scripts are checked with [shellcheck](https://www.shellcheck.net/) in CI (see `.github/workflows/lint.yml`).
+Run it locally (requires `docker`; shellcheck runs from a pinned image):
+```sh
+just lint-shell
+```
 
 
 ## Resources

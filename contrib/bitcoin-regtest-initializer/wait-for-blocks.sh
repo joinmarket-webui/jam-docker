@@ -1,4 +1,5 @@
 #!/bin/sh
+# shellcheck shell=busybox
 set -Eeuo pipefail
 
 BLOCKS=${1:-0} # wait for x amount of blocks
