@@ -233,6 +233,11 @@ ENV ORDERBOOK_WATCHER__HTTP_HOST=127.0.0.1
 ENV ORDERBOOK_WATCHER__HTTP_PORT=8000
 ENV OBWATCH_URL=http://${ORDERBOOK_WATCHER__HTTP_HOST}:${ORDERBOOK_WATCHER__HTTP_PORT}
 
+# Stop the container if a service fails to start (e.g. tor-ready, when tor does
+# not open its SOCKS port), instead of running on without the services that
+# depend on it. s6-overlay's default (0) keeps a half-started container running.
+ENV S6_BEHAVIOUR_IF_STAGE2_FAILS=2
+
 # Copy upstream service definitions from joinmarket-ng repository
 COPY --from=venv-builder /build/jmwalletd/rootfs/etc/s6-overlay /etc/s6-overlay
 
