@@ -62,6 +62,13 @@ check "joinmarket-ng packages are importable" \
     -c "import jmcore, jmwallet, jmwalletd.app, maker, taker, orderbook_watcher.main, tumbler"
 check "tor is installed" \
     docker run --rm --entrypoint tor "${IMAGE}" --version
+# s6-rc parses `up` as execline: a shell script there is reduced to an `echo`
+# of its own source (which also contains "Tor is ready.", but not as a line).
+check "tor-ready waits until tor's SOCKS port accepts connections" \
+    run_in_image -- '
+        tor -f /etc/tor/torrc > /dev/null &
+        output="$(timeout 90 /command/execlineb -P /etc/s6-overlay/s6-rc.d/tor-ready/up)"
+        grep -qx "Tor is ready." <<< "${output}" || { echo "tor-ready did not wait for tor:"; echo "${output}"; exit 1; }'
 check "s6 run scripts are executable" \
     docker run --rm --entrypoint /bin/bash "${IMAGE}" -c '
         set -e
