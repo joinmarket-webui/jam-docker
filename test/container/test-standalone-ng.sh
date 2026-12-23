@@ -88,9 +88,8 @@ check "security headers are set once on all locations, also those adding their o
         nginx
         mapfile -t expected < <(sed -n "s/^add_header \([^ ]*\) .*/\1/p" /etc/nginx/snippets/security-headers.conf)
         [ "${#expected[@]}" -ge 8 ] || { echo "expected at least 8 security headers, found ${#expected[@]}"; exit 1; }
-        # "/", the health and the log endpoints add a Cache-Control header of their own
-        for path in / /index.html /jam/api/v0/health /jam/api/v0/features /jam/api/v0/info \
-            /jam/api/v0/log/jmwalletd_stdout.log /jam/api/v0/log/nginx/access.log \
+        # "/" and the health endpoint add a Cache-Control header of their own
+        for path in / /index.html /jam/api/v0/health /jam/api/v0/info \
             /api/v1/session /jmws /obwatch/; do
             headers="$(curl --silent --output /dev/null --dump-header - "http://127.0.0.1${path}")"
             for header in "${expected[@]}"; do
@@ -125,7 +124,7 @@ check "APP_USER/APP_PASSWORD enable SHA-512 basic auth (health endpoint stays op
         [ "$(code http://127.0.0.1/)" = 401 ] || { echo "no credentials: expected 401"; exit 1; }
         [ "$(code -u "jam:wrong" http://127.0.0.1/)" = 401 ] || { echo "wrong password: expected 401"; exit 1; }
         [ "$(code -u "jam:${APP_PASSWORD}" http://127.0.0.1/)" = 200 ] || { echo "valid credentials: expected 200"; exit 1; }
-        for path in /api/v1/session /jmws /obwatch/ /jam/api/v0/info /jam/api/v0/log/jmwalletd_stdout.log; do
+        for path in /api/v1/session /jmws /obwatch/ /jam/api/v0/info; do
             [ "$(code "http://127.0.0.1${path}")" = 401 ] || { echo "${path} without credentials: expected 401"; exit 1; }
         done
         # jmwalletd is not running: expect a failed health probe (500), but not an auth challenge (401)

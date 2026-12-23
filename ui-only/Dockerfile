@@ -96,10 +96,6 @@ COPY nginx/snippets/security-headers.conf /etc/nginx/snippets/security-headers.c
 # the `.template` suffix) into `/etc/nginx/conf.d/`.
 COPY nginx/templates/default.conf.template /etc/nginx/templates/default.conf.template
 
-# static response bodies of the jam-specific endpoints (see nginx config)
-RUN mkdir -p /usr/share/jam \
-    && echo '{ "features": { "logs": false } }' > /usr/share/jam/features.json
-
 COPY --chmod=0755 jam-entrypoint.sh /
 
 ENTRYPOINT  [ "/jam-entrypoint.sh" ]

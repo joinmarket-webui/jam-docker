@@ -262,7 +262,6 @@ COPY nginx/default.conf /etc/nginx/conf.d/default.conf
 # static response bodies of the jam-specific endpoints (see nginx config)
 RUN mkdir --parents /usr/share/jam \
     && echo '{ "status": "UP" }' > /usr/share/jam/health.json \
-    && echo '{ "features": { "logs": true } }' > /usr/share/jam/features.json \
     && echo "{ \"backend\": { \"name\": \"joinmarket-ng\", \"version\": \"${JM_NG_REPO_REF}\" } }" > /usr/share/jam/info.json
 
 # Copy logrotate configuration

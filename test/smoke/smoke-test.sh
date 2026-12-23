@@ -100,9 +100,6 @@ common_checks() {
 
     res="$(http "${base}" "${base}/jam/api/v0/health")"
     expect_status "GET /jam/api/v0/health" 200 "${res}"
-
-    res="$(http "${base}" "${base}/jam/api/v0/features")"
-    expect_status "GET /jam/api/v0/features without token is rejected" 401 "${res}"
 }
 
 for url in "${STANDALONE_NG_URL}" "${UI_ONLY_URL}"; do
@@ -117,7 +114,7 @@ common_checks "${STANDALONE_NG_URL}"
 
 res="$(curl --silent --output /dev/null --write-out '%{http_code}' "${STANDALONE_NG_URL}/")"
 check_eq "basic auth: request without credentials is rejected" 401 "${res}"
-for path in /api/v1/session /api/v1/getinfo /jmws /obwatch/health /jam/api/v0/info /jam/api/v0/log/jmwalletd_stdout.log; do
+for path in /api/v1/session /api/v1/getinfo /jmws /obwatch/health /jam/api/v0/info; do
     res="$(curl --silent --output /dev/null --write-out '%{http_code}' "${STANDALONE_NG_URL}${path}")"
     check_eq "basic auth: ${path} without credentials is rejected" 401 "${res}"
 done
@@ -145,21 +142,6 @@ expect_status "GET /jam/api/v0/info without token is rejected" 401 "${res}"
 res="$(http "${STANDALONE_NG_URL}" --header "${auth_header}" "${STANDALONE_NG_URL}/jam/api/v0/info")"
 expect_status "GET /jam/api/v0/info" 200 "${res}"
 expect_json "info contains the backend version" '.backend.name == "joinmarket-ng" and .backend.version != ""' "${res}"
-res="$(http "${STANDALONE_NG_URL}" --header "${auth_header}" "${STANDALONE_NG_URL}/jam/api/v0/features")"
-expect_status "GET /jam/api/v0/features" 200 "${res}"
-expect_json "features: logs are enabled" '.features.logs == true' "${res}"
-
-res="$(http "${STANDALONE_NG_URL}" --header "${auth_header}" "${STANDALONE_NG_URL}/jam/api/v0/log/jmwalletd_stdout.log")"
-expect_status "GET /jam/api/v0/log/jmwalletd_stdout.log (with token)" 200 "${res}"
-res="$(http "${STANDALONE_NG_URL}" "${STANDALONE_NG_URL}/jam/api/v0/log/jmwalletd_stdout.log")"
-expect_status "GET /jam/api/v0/log/jmwalletd_stdout.log (without token) is rejected" 401 "${res}"
-for path in /jam/api/v0/log/jmwalletd_stdout.log /jam/api/v0/log/nginx/access.log; do
-    cache_control="$(curl --silent --max-time 60 --user "${BASIC_AUTH}" --header "${auth_header}" \
-        --output /dev/null --dump-header - "${STANDALONE_NG_URL}${path}" \
-        | tr -d '\r' | grep -i '^cache-control:' | sed 's/^[^:]*:[[:space:]]*//')"
-    check_eq "GET ${path} sends a single Cache-Control header (no-cache)" \
-        "no-cache, no-store, must-revalidate" "${cache_control}"
-done
 
 res="$(http "${STANDALONE_NG_URL}" --header "${auth_header}" "${STANDALONE_NG_URL}/api/v1/wallet/${WALLET_NAME}/lock")"
 expect_status "GET /api/v1/wallet/<name>/lock" 200 "${res}"
@@ -177,10 +159,6 @@ auth_header="x-jm-authorization: Bearer ${token}"
 
 res="$(http "${UI_ONLY_URL}" --header "${auth_header}" "${UI_ONLY_URL}/api/v1/wallet/${WALLET_NAME}/display")"
 expect_status "GET /api/v1/wallet/<name>/display" 200 "${res}"
-
-res="$(http "${UI_ONLY_URL}" --header "${auth_header}" "${UI_ONLY_URL}/jam/api/v0/features")"
-expect_status "GET /jam/api/v0/features" 200 "${res}"
-expect_json "features: logs are disabled" '.features.logs == false' "${res}"
 
 res="$(http "${UI_ONLY_URL}" --header "${auth_header}" "${UI_ONLY_URL}/api/v1/wallet/${WALLET_NAME}/lock")"
 expect_status "GET /api/v1/wallet/<name>/lock" 200 "${res}"
