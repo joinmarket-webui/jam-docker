@@ -98,7 +98,7 @@ check "security headers are set once on all locations, also those adding their o
             done
         done'
 
-check "a single Cache-Control header is sent (no-cache for html, immutable for assets)" \
+check "a single Cache-Control header is sent (no-store for html, no-cache for unhashed files, immutable for hashed assets)" \
     run_in_image -- '
         /usr/local/bin/jam-ng-entrypoint.sh
         nginx
@@ -109,6 +109,8 @@ check "a single Cache-Control header is sent (no-cache for html, immutable for a
         }
         expect_cache_control / "no-cache, no-store, must-revalidate"
         expect_cache_control /index.html "no-cache, no-store, must-revalidate"
+        # files from the public dir keep their name across releases and must be revalidated
+        expect_cache_control /favicon.svg "no-cache"
         asset="$(cd /app && find assets -type f -name "*.js" | head -n 1)"
         [ -n "${asset}" ] || { echo "no js asset found in /app/assets"; exit 1; }
         expect_cache_control "/${asset}" "public, max-age=31536000, immutable"'
