@@ -1,0 +1,30 @@
+#!/bin/sh
+# Waits until tor's SOCKS port accepts connections (oneshot `tor-ready`).
+#
+# Copy of upstream joinmarket-ng's tor-ready/up, which is a shell script, but
+# s6-rc parses `up` files as execline (the shebang is ignored): upstream's
+# script is reduced to a single `echo` of its own source and returns at once,
+# so dependent services start without waiting for tor. Here, `up` calls this
+# script instead. Remove both once fixed upstream.
+echo "Waiting for Tor SOCKS proxy on 127.0.0.1:9050..."
+i=0
+while [ "$i" -lt 60 ]; do
+    if /opt/venv/bin/python -c "
+import socket, sys
+s = socket.socket()
+s.settimeout(1)
+try:
+    s.connect(('127.0.0.1', 9050))
+    s.close()
+    sys.exit(0)
+except (ConnectionRefusedError, OSError):
+    sys.exit(1)
+"; then
+        echo "Tor is ready."
+        exit 0
+    fi
+    sleep 1
+    i=$((i + 1))
+done
+echo "ERROR: Tor did not become ready within 60 seconds" >&2
+exit 1

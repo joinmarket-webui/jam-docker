@@ -40,6 +40,31 @@ run_in_image() {
         $1"
 }
 
+# Start the image with its real s6 `/init`, with tor-ready replaced by a failing
+# startup step, and expect the container to stop (non-zero exit) without
+# starting the services that depend on tor.
+startup_failure_stops_container() {
+    local up container status logs
+    up="$(mktemp)"
+    echo "exit 1" > "${up}"
+    chmod 0644 "${up}"
+    container="$(docker run --detach --volume "${up}:/etc/s6-overlay/s6-rc.d/tor-ready/up:ro" "${IMAGE}")"
+    status="$(timeout 60 docker wait "${container}")" || status="still running after 60s"
+    logs="$(docker logs "${container}" 2>&1)"
+    docker rm --force "${container}" > /dev/null
+    rm --force "${up}"
+    if [ "${status}" = 0 ] || ! [[ "${status}" =~ ^[0-9]+$ ]]; then
+        echo "expected the container to exit non-zero, got: ${status}"
+        echo "${logs}"
+        return 1
+    fi
+    if grep -q "service nginx-svc successfully started" <<< "${logs}"; then
+        echo "nginx was started although tor-ready failed"
+        echo "${logs}"
+        return 1
+    fi
+}
+
 section "metadata (${IMAGE})"
 ui_version="$(label ui-version)"
 server_version="$(label server-version)"
@@ -62,6 +87,15 @@ check "joinmarket-ng packages are importable" \
     -c "import jmcore, jmwallet, jmwalletd.app, maker, taker, orderbook_watcher.main, tumbler"
 check "tor is installed" \
     docker run --rm --entrypoint tor "${IMAGE}" --version
+# s6-rc parses `up` as execline: a shell script there is reduced to an `echo`
+# of its own source (which also contains "Tor is ready.", but not as a line).
+check "tor-ready waits until tor's SOCKS port accepts connections" \
+    run_in_image -- '
+        tor -f /etc/tor/torrc > /dev/null &
+        output="$(timeout 90 /command/execlineb -P /etc/s6-overlay/s6-rc.d/tor-ready/up)"
+        grep -qx "Tor is ready." <<< "${output}" || { echo "tor-ready did not wait for tor:"; echo "${output}"; exit 1; }'
+check "a failed startup step stops the container (S6_BEHAVIOUR_IF_STAGE2_FAILS=2)" \
+    startup_failure_stops_container
 check "s6 run scripts are executable" \
     docker run --rm --entrypoint /bin/bash "${IMAGE}" -c '
         set -e
