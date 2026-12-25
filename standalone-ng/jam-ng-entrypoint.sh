@@ -26,11 +26,6 @@ export JOINMARKET_DATA_DIR="$DATADIR"
 # ensure joinmarket-ng data directory exists
 mkdir --parents "$DATADIR"
 
-# ensure log directory structure exists
-mkdir --parents /var/log/jam-ng/jmwalletd
-mkdir --parents /var/log/jam-ng/obwatcher
-mkdir --parents /var/log/jam-ng/tor
-
 # optional: remove leftover wallet lockfiles from unclean shutdowns
 if [ "${REMOVE_LOCK_FILES,,}" = "true" ]; then
     echo "Removing leftover wallet lockfiles before startup..."

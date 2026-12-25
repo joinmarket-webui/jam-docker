@@ -153,7 +153,6 @@ RUN apt-get update \
         gnupg \
         xz-utils \
         procps \
-        logrotate \
         ca-certificates \
         openssl \
         python3 \
@@ -241,13 +240,22 @@ ENV S6_BEHAVIOUR_IF_STAGE2_FAILS=2
 # Copy upstream service definitions from joinmarket-ng repository
 COPY --from=venv-builder /build/jmwalletd/rootfs/etc/s6-overlay /etc/s6-overlay
 
-# Copy local nginx service definition
+# Copy local service definitions (nginx, logger services) and overrides of
+# upstream ones (jmwalletd-svc/run, obwatcher/run)
 COPY s6-overlay/ /etc/s6-overlay/
 
+# Upstream defines its `user` bundle in s6-rc.d, which s6-overlay deprecates
+# (warning on startup). Merge its contents into user-bundles.d instead, so that
+# services added upstream are still started.
+RUN if [ -d /etc/s6-overlay/s6-rc.d/user ]; then \
+        cp --recursive --no-clobber /etc/s6-overlay/s6-rc.d/user/contents.d/. /etc/s6-overlay/user-bundles.d/user/contents.d/ \
+        && rm --recursive --force /etc/s6-overlay/s6-rc.d/user; \
+    fi
+
 # Ensure all run scripts are executable.
-# Upstream joinmarket-ng scripts (tor/run, jmwalletd-svc/run, obwatcher/run) are
-# copied from the venv-builder stage and may not have the execute bit set.
-# Local scripts (logger services, tor-ready/up, nginx-svc/run) are also made executable here.
+# Upstream joinmarket-ng scripts (e.g. tor/run, tor-ready/up) are copied from
+# the venv-builder stage and may not have the execute bit set.
+# Local scripts (logger services, nginx-svc/run, run script overrides) are also made executable here.
 RUN chmod +x \
     /etc/s6-overlay/s6-rc.d/tor/run \
     /etc/s6-overlay/s6-rc.d/tor-ready/up \
@@ -258,7 +266,7 @@ RUN chmod +x \
     /etc/s6-overlay/s6-rc.d/obwatcher/run \
     /etc/s6-overlay/s6-rc.d/obwatcher-log/run \
     /etc/s6-overlay/s6-rc.d/nginx-svc/run \
-    /etc/s6-overlay/s6-rc.d/logrotate-svc/run
+    /etc/s6-overlay/s6-rc.d/nginx-svc-log/run
 
 # Copy nginx configuration
 COPY nginx/snippets/proxy-params.conf /etc/nginx/snippets/proxy-params.conf
@@ -270,8 +278,9 @@ RUN mkdir --parents /usr/share/jam \
     && echo '{ "status": "UP" }' > /usr/share/jam/health.json \
     && echo "{ \"backend\": { \"name\": \"joinmarket-ng\", \"version\": \"${JM_NG_REPO_REF}\" } }" > /usr/share/jam/info.json
 
-# Copy logrotate configuration
-COPY --chmod=0644 logrotate/ /etc/logrotate.d/
+# Forward the default log files to the container output (like the official nginx image)
+RUN ln --symbolic --force /dev/stdout /var/log/nginx/access.log \
+    && ln --symbolic --force /dev/stderr /var/log/nginx/error.log
 
 # Copy torrc configuration
 COPY torrc /etc/tor/torrc
@@ -280,14 +289,9 @@ COPY torrc /etc/tor/torrc
 COPY jam-ng-entrypoint.sh /usr/local/bin/jam-ng-entrypoint.sh
 RUN chmod +x /usr/local/bin/jam-ng-entrypoint.sh
 
-# Create log directories and fix tor data directory ownership
+# Fix tor data directory ownership
 # (Debian's tor package creates /var/lib/tor owned by debian-tor; we run tor as root)
-RUN mkdir --parents /var/log/jam-ng/jmwalletd \
-    && mkdir --parents /var/log/jam-ng/obwatcher \
-    && mkdir --parents /var/log/jam-ng/tor \
-    && mkdir --parents /var/log/jam-ng/nginx \
-    && mkdir --parents /var/lib/logrotate \
-    && chown root:root /var/lib/tor \
+RUN chown root:root /var/lib/tor \
     && chmod 700 /var/lib/tor
 
 EXPOSE 80

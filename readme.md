@@ -106,8 +106,12 @@ docker run --rm -it \
   --env BITCOIN__RPC_USER="CHANGEME" \
   --env BITCOIN__RPC_PASSWORD="CHANGEME" \
   --publish "127.0.0.1:8080:80" \
+  --log-driver local \
   ghcr.io/joinmarket-webui/jam-standalone-ng:latest
 ```
+
+#### Logs
+All services write to the container output (`docker logs`), each line prefixed with its service name, e.g. `[jmwalletd]`. nginx access logs are disabled.
 
 #### Connecting to bitcoind on the Docker host
 bitcoind only accepts RPC connections from localhost by default. To reach it from the container
@@ -164,6 +168,7 @@ docker run --rm -it \
   --env WALLET__SCAN_LOOKBACK_BLOCKS="52560" \
   [...]
   --publish "127.0.0.1:8080:80" \
+  --log-driver local \
   ghcr.io/joinmarket-webui/jam-standalone-ng:latest
 ```
 

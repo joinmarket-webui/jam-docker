@@ -1,0 +1,6 @@
+#!/command/with-contenv sh
+# shellcheck shell=sh
+# Overrides the upstream run script: obwatcher (loguru) writes its logs to
+# stderr, but s6 only pipes stdout into the logger service (obwatcher-log).
+# stderr is redirected so that its output also passes through the logger.
+exec /opt/venv/bin/python -m orderbook_watcher.main 2>&1

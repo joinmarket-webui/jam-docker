@@ -26,6 +26,9 @@ services:
       - '127.0.0.1:39080:80'
     volumes:
       - 'jam_standalone_mainnet_datadir:/root/.joinmarket-ng'
+    logging:
+      # all services write to the container output; `local` rotates by default
+      driver: local
 
 networks:
   default:

@@ -114,6 +114,8 @@ common_checks "${STANDALONE_NG_URL}"
 
 res="$(curl --silent --output /dev/null --write-out '%{http_code}' "${STANDALONE_NG_URL}/")"
 check_eq "basic auth: request without credentials is rejected" 401 "${res}"
+res="$(curl --silent --output /dev/null --write-out '%{http_code}' --user "${BASIC_AUTH%%:*}:wrong-password" "${STANDALONE_NG_URL}/")"
+check_eq "basic auth: request with wrong password is rejected" 401 "${res}"
 for path in /api/v1/session /api/v1/getinfo /jmws /obwatch/health /jam/api/v0/info; do
     res="$(curl --silent --output /dev/null --write-out '%{http_code}' "${STANDALONE_NG_URL}${path}")"
     check_eq "basic auth: ${path} without credentials is rejected" 401 "${res}"
